@@ -46,6 +46,10 @@ css/ js/ images/ vendor/ …   ┘   (checks + build)
   have no canonical/hreflang and are `noindex`. Redirects are in `netlify.toml`
   (`[[redirects]]`, never `force = true`): two old page names (`/diensten.html`,
   `/en/services.html`) and, as the **last** rule, `/en/*` → `/en/404.html` (status 404).
+- **Edge function `/api/loc`:** `netlify/edge-functions/loc.js` returns the visitor's own IP
+  and approximate location for the LOC bar under the navigation (`js/ip-location.js`). Netlify
+  deploys it straight from the repository (it is not in `dist/` and not in `STATIC`); no
+  setting in `netlify.toml` is needed. Details in section 7.
 
 ## 2. Working locally
 
@@ -56,6 +60,9 @@ python build.py                          # check + build into dist/
 python build.py --list                   # same, and list the contents of dist/
 python -m http.server 8000 -d dist       # view at http://localhost:8000
 ```
+
+`/api/loc` only exists on Netlify (edge function): with `http.server` the LOC bar shows
+`ONBEKEND` / `UNKNOWN` and no IP. That is expected.
 
 If the build fails, every problem is listed as a `FOUT:` line with the file and the field
 (for `content/`) or the line number (for notes). Fix them all and run it again.
@@ -295,10 +302,32 @@ briefly for testing.
   repository root before.
 - Two-factor authentication must be enabled on the GitHub account (the CMS acts with its
   permissions via the token).
+- `/api/loc` (edge function, LOC bar): the visitor's IP and location come only from Netlify
+  (`context.ip`, `context.geo`); request headers such as `X-Forwarded-For` are never read, so a
+  visitor cannot inject a value. No third-party IP service is called. Only `GET` (any other
+  method, `HEAD` included → `405` with `Allow: GET`), `Cache-Control: no-store, private`,
+  `nosniff`, no CORS header, nothing is logged. Headers are set in the code, because
+  `[[headers]]` in `netlify.toml` do not apply to edge function responses.
+  Known and accepted: Netlify's own geolocation (`context.geo`) follows an `X-Forwarded-For`
+  header sent by the client (tested: a fake value changed country and coordinates, not
+  `context.ip`). It only changes the requester's own response, which is not cached or stored.
+- LOC bar without city or region (common on mobile IPv6): the full country name is shown in
+  the page language (`Intl.DisplayNames`: "België" / "Belgium"), or the country code if that
+  fails.
+- Edge function limits: the Legacy Free plan includes 1 million edge function invocations per
+  month; what happens above that is not clearly documented by Netlify. A visitor makes at most
+  one call per browser tab (the result is cached in `sessionStorage`). Check now and then under
+  **Usage & billing** (left menu). No payment method is on file, so there can be no overage
+  charges. Never click "Add payment method". Never switch to a credit-based plan. If the
+  function fails or is blocked, only the LOC bar falls back to `ONBEKEND` / `UNKNOWN`; the
+  rest of the site keeps working.
 
 ## 8. To do
 
 - Fix "Work with Local Repository" (see section 6).
+- Corporate web filters: some company networks block `alitunc.net` as an "unknown" or
+  uncategorised (newly seen) domain. Request a category at the major filter vendors' public
+  site-review pages (generic; no change needed on the site).
 - Images inside lab notes (Markdown images in `build.py`).
 - Markdown in notes: two spaces at the end of a line → line break (`<br>`).
 - News section: RSS-based update of the security news.

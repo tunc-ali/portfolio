@@ -1,11 +1,12 @@
 // ip-location.js — locatie + IP van de bezoeker in de LOC-balk onder de nav
 //
-// - Op basis van het IP-adres: geen toestemmingsvenster van de browser.
-// - Het IP wordt alleen aan de bezoeker zelf getoond; er wordt niets
-//   naar een eigen server gestuurd of gelogd. Het resultaat blijft enkel
+// - Bron: /api/loc op deze site zelf (netlify/edge-functions/loc.js). Het IP
+//   gaat dus niet naar een externe dienst; Netlify (de host) ziet het al bij
+//   elk verzoek. Geen toestemmingsvenster van de browser.
+// - Het IP wordt alleen aan de bezoeker zelf getoond. Het resultaat blijft enkel
 //   in sessionStorage van de bezoeker (verdwijnt bij sluiten van de tab),
 //   zodat niet elke pagina opnieuw een lookup doet.
-// - Bij een fout: stille fallback (tekst uit data-fallback, IP verborgen).
+// - Bij een fout of timeout: stille fallback (tekst uit data-fallback, IP verborgen).
 
 (() => {
   const locEl  = document.getElementById('location');
@@ -13,22 +14,18 @@
   const ipWrap = ipEl ? ipEl.closest('.nav-ip') : null;
   if (!locEl) return;
 
-  const CACHE_KEY = 'visitorGeo.v2';   // versie verhogen = oude cache negeren
+  const CACHE_KEY = 'visitorGeo.v3';   // versie verhogen = oude cache negeren (v3: eigen /api/loc)
   const TIMEOUT_MS = 4000;
 
-  // Publieke lookup-diensten (HTTPS + CORS, geen API-key). Tweede = reserve.
-  // ipapi.co staat eerst: die geeft de stad (gemeente) terug. ipwho.is zet in
-  // "city" soms een wijknaam (bv. "Historisch Centrum"), dus enkel als reserve.
+  // Eigen endpoint (absoluut pad: werkt ook op de 404-pagina op elke diepte).
+  // Ontbrekende getallen worden undefined (Number(null) zou 0 geven = 0°N 0°E).
+  const num = v => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
   const providers = [
     {
-      url: 'https://ipapi.co/json/',
-      map: d => d.error ? null
-        : { ip: d.ip, city: d.city, region: d.region, cc: d.country_code, lat: d.latitude, lon: d.longitude },
-    },
-    {
-      url: 'https://ipwho.is/?fields=ip,success,city,region,country_code,latitude,longitude',
-      map: d => d.success === false ? null
-        : { ip: d.ip, city: d.city, region: d.region, cc: d.country_code, lat: d.latitude, lon: d.longitude },
+      url: '/api/loc',
+      map: d => (d && typeof d === 'object')
+        ? { ip: d.ip, city: d.city, region: d.region, cc: d.cc, lat: num(d.lat), lon: num(d.lon) }
+        : null,
     },
   ];
 
@@ -42,13 +39,29 @@
     return `${Math.abs(lat).toFixed(4)}° ${ns}, ${Math.abs(lon).toFixed(4)}° ${ew}`;
   }
 
+  // Landcode → landnaam in de taal van de pagina (nl: "België", en: "Belgium").
+  // Geen geldige code, geen Intl.DisplayNames of een fout → de code zelf.
+  function countryName(cc) {
+    if (!/^[A-Za-z]{2}$/.test(cc)) return cc;
+    try {
+      const lang = document.documentElement.lang || 'nl';
+      const name = new Intl.DisplayNames([lang], { type: 'region' }).of(cc.toUpperCase());
+      return typeof name === 'string' && name ? name : cc;
+    } catch (e) {
+      return cc;
+    }
+  }
+
   function render(geo) {
     const coords = formatCoords(Number(geo.lat), Number(geo.lon));
-    // Plaats: stad → anders regio → anders alleen het land
+    // Plaats: stad → anders regio (+ landcode) → anders de volledige landnaam
+    // (Netlify geeft bij mobiel IPv6 vaak alleen het land).
     const clean = v => (typeof v === 'string' ? v.trim().slice(0, 40).toUpperCase() : '');
-    const place = [clean(geo.city) || clean(geo.region), clean(geo.cc)]
-      .filter(Boolean)
-      .join(', ');
+    const area = clean(geo.city) || clean(geo.region);
+    const cc = typeof geo.cc === 'string' ? geo.cc.trim() : '';
+    const place = area
+      ? [area, clean(cc)].filter(Boolean).join(', ')
+      : clean(countryName(cc));
     if (!coords && !place) return false;
 
     // Coördinaten in een eigen <span class="loc-coords">: op een smal scherm
@@ -106,6 +119,7 @@
         signal: ctrl.signal,
         credentials: 'omit',
         referrerPolicy: 'no-referrer',
+        cache: 'no-store',
       });
       if (!res.ok) return null;
       return provider.map(await res.json());

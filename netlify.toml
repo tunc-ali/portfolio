@@ -55,3 +55,23 @@
   [headers.values]
     X-Content-Type-Options = "nosniff"
     Content-Security-Policy = "default-src 'none'; img-src 'self'; sandbox"
+
+# ── Redirects ────────────────────────────────────────────────
+# Nooit force = true: bestaat er een echt bestand op dat pad, dan wint het bestand.
+# Alleen adressen die echt in de git-geschiedenis bestonden (oude namen van pagina's).
+[[redirects]]
+  from = "/diensten.html"
+  to = "/expertise.html"
+  status = 301
+
+[[redirects]]
+  from = "/en/services.html"
+  to = "/en/expertise.html"
+  status = 301
+
+# Engelse 404-pagina voor onbekende adressen onder /en/. MOET de laatste regel blijven.
+# (Voor de rest van de site toont Netlify zelf dist/404.html.)
+[[redirects]]
+  from = "/en/*"
+  to = "/en/404.html"
+  status = 404

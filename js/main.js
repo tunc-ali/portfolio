@@ -41,6 +41,18 @@ document.querySelectorAll('.js-mail').forEach(link => {
   });
 });
 
+// ── 404: OPGEVRAAGD PAD TONEN ─────────────────────────────────
+// Alleen op de 404-pagina (element .js-path). Altijd via textContent:
+// het pad komt van de bezoeker en wordt nooit als HTML behandeld.
+const pathEl = document.querySelector('.js-path');
+if (pathEl) {
+  let path = window.location.pathname;
+  try { path = decodeURIComponent(path); } catch { /* ongeldige codering: ruw tonen */ }
+  const MAX = 80;
+  if (path.length > MAX) path = path.slice(0, MAX - 1) + '…';
+  pathEl.textContent = path;
+}
+
 // ── TEKST SCRAMBLE EFFECT OP NAV ITEMS ────────────────────────
 // Letters wisselen willekeurig bij hover op nav links
 const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';

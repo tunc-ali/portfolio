@@ -1,0 +1,49 @@
+  <section id="notfound">
+    <div class="sec-label">{{ notfound.label }}</div>
+    <h1 class="sec-h2 sec-h2--tight">{{ notfound.title }}</h1>
+    <p class="sec-intro">{{ notfound.text }}</p>
+
+    <div class="terminal-frame">
+      <div class="corner c-tl"></div>
+      <div class="corner c-tr"></div>
+      <div class="corner c-bl"></div>
+      <div class="corner c-br"></div>
+
+      <div class="t-bar">
+        <div class="t-dot t-dot-r"></div>
+        <div class="t-dot t-dot-y"></div>
+        <div class="t-dot t-dot-g"></div>
+        <span class="t-title">ali@infra ~ zsh</span>
+      </div>
+
+      <div class="t-body">
+        <div>
+          <span class="t-u">ali</span><span class="t-d">@</span><span class="t-u">infra</span>
+          <span class="t-d">:</span><span class="t-p">~</span>
+          <span class="t-d">$ </span><span class="t-c">curl</span> <span class="t-s">-sI</span>
+          <span class="t-w">https://alitunc.net<span class="js-path">/…</span></span>
+        </div>
+        <div><span class="t-o">→</span> <span class="t-e">HTTP/2 404 Not Found</span></div>
+        <br>
+        <div>
+          <span class="t-u">ali</span><span class="t-d">@</span><span class="t-u">infra</span>
+          <span class="t-d">:</span><span class="t-p">~</span>
+          <span class="t-d">$ </span><span class="t-c">ls</span> <span class="t-s">~/</span>
+        </div>
+        <ul class="nf-links">
+          <li><span class="t-o">→</span> <a class="cv-link" href="{{ base }}{{ url.home }}">{{ notfound.home }}</a></li>
+          <li><span class="t-o">→</span> <a class="cv-link" href="{{ base }}{{ url.services }}">{{ nav.services }}</a></li>
+          <li><span class="t-o">→</span> <a class="cv-link" href="{{ base }}{{ url.about }}">{{ nav.about }}</a></li>
+          <li><span class="t-o">→</span> <a class="cv-link" href="{{ base }}{{ url.projects }}">{{ nav.projects }}</a></li>
+          <li><span class="t-o">→</span> <a class="cv-link" href="{{ base }}{{ url.cv }}">{{ nav.cv }}</a></li>
+          <li><span class="t-o">→</span> <a class="cv-link" href="{{ base }}{{ url.contact }}">{{ nav.contact }}</a></li>
+        </ul>
+        <br>
+        <div>
+          <span class="t-u">ali</span><span class="t-d">@</span><span class="t-u">infra</span>
+          <span class="t-d">:</span><span class="t-p">~</span>
+          <span class="t-d">$ </span><span class="t-cursor"></span>
+        </div>
+      </div>
+    </div>
+  </section>

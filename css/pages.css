@@ -214,3 +214,7 @@
   .fade-in { opacity: 1; transform: none; animation: none; }
   .news-list, .contact-links { display: none; }
 }
+
+/* ── 404 ──────────────────────────────────────────────────── */
+#notfound .terminal-frame { margin-top: 0.5rem; }
+.nf-links li { display: flex; gap: 0.6ch; align-items: baseline; }

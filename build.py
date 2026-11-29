@@ -15,6 +15,7 @@ WAT HET DOET
     2. BOUWEN    content/nl/*.json + templates/  →  dist/*.html     (Nederlands)
                  content/en/*.json + templates/  →  dist/en/*.html  (Engels)
                  notes/nl/*.md, notes/en/*.md → dist/lab-notes/, dist/en/lab-notes/
+                 templates/404.html → dist/404.html en dist/en/404.html (zie 404-PAGINA)
                  + de bestanden uit STATIC (whitelist) worden naar dist/ gekopieerd.
                  Er wordt eerst in .dist-tmp/ gebouwd; pas als alles gelukt is,
                  vervangt die map dist/.
@@ -99,6 +100,13 @@ LAB NOTES (artikels)
     geen lab-notes-pagina's en staat er geen link in de nav. Met het eerste gepubliceerde
     artikel verschijnen beide vanzelf.
 
+404-PAGINA
+    Netlify toont dist/404.html voor elk onbekend adres; voor /en/… stuurt de laatste
+    redirect-regel in netlify.toml naar dist/en/404.html (status 404). Teksten: blok
+    'notfound' in content/<taal>/site.json (CMS: Pagina's → Algemeen).
+    De 404 kan op elke diepte verschijnen (/a/b/c), daarom gebruiken deze twee pagina's
+    absolute paden (/css/…, /en/…). Geen canonical/hreflang, wel noindex.
+
 TEMPLATE-SYNTAX (bewust minimaal, alleen de standaardbibliotheek van Python)
     {{ pad.naar.sleutel }}                tekst, HTML wordt ge-escaped
     {{{ pad.naar.sleutel }}}              ruwe HTML (alleen voor tekst met <strong> e.d.)
@@ -156,7 +164,6 @@ STATIC = {
     'json/news.json':            True,
     'admin':                     True,    # CMS (Sveltia), zie admin/config.yml
     'robots.txt':                False,
-    '404.html':                  False,
     'favicon.ico':               False,
     '.well-known':               False,   # bv. .well-known/security.txt
 }
@@ -170,7 +177,7 @@ OPTIONAL_EMPTY = {'note', 'result', 'level'}
 # site.json bevat gedeelde blokken; elk paginabestand bevat de sectie + 'seo' (title, description).
 CONTENT_DIR = 'content'
 SITE_FILE = 'site'
-SITE_KEYS = ('nav', 'footer', 'cta', 'notes')
+SITE_KEYS = ('nav', 'footer', 'cta', 'notes', 'notfound')
 PAGE_FILES = {          # bestand → (sectie in de teksten, pagina-id in PAGES)
     'home':      ('home', 'home'),
     'expertise': ('services', 'services'),
@@ -1190,16 +1197,22 @@ def terminal_data(t, urls):
 
 
 # ── Pagina's renderen (in het geheugen) ───────────────────────
-def render_page(texts, lang, rel_path, template, alt_paths, extra, page_opts=None, active=None, hreflangs=LANGS):
+def render_page(texts, lang, rel_path, template, alt_paths, extra, page_opts=None, active=None, hreflangs=LANGS,
+                error_page=False):
     """Rendert één pagina en geeft (pad in dist, html) terug.
        rel_path   : pad binnen de taalmap (bv. 'cv.html' of 'lab-notes/x.html')
        alt_paths  : {taal: pad binnen díe taalmap} voor de taalwisselaar
        hreflangs  : talen waarvoor alt_paths een echte vertaling is (hreflang-tags)
+       error_page : 404-pagina: absolute paden, geen canonical/hreflang, noindex
     """
     page_opts = page_opts or {}
-    depth = rel_path.count('/')
-    base = '../' * depth                                   # terug naar de taalmap
-    root = base + ('' if lang == DEFAULT_LANG else '../')   # terug naar de site-root
+    if error_page:
+        root = '/'                                         # werkt op elke diepte (/a/b/c)
+        base = f'/{lang_dir(lang)}'
+    else:
+        depth = rel_path.count('/')
+        base = '../' * depth                               # terug naar de taalmap
+        root = base + ('' if lang == DEFAULT_LANG else '../')   # terug naar de site-root
 
     def absolute(l, path):
         path = re.sub(r'(^|/)index\.html$', r'\1', path)
@@ -1229,6 +1242,8 @@ def render_page(texts, lang, rel_path, template, alt_paths, extra, page_opts=Non
         'generated_note': GENERATED_NOTE,
         **extra,
     }
+    if error_page:
+        ctx.update(canonical='', alts=[], x_default='', noindex=True)
     try:
         ctx['terminal_json'] = terminal_data(texts[lang], ctx['url'])
     except (KeyError, TypeError) as e:
@@ -1272,6 +1287,14 @@ def render_site(texts, notes, errors):
                            'page': {'title': f'{note["title"]} — Ali Tunç',
                                     'description': note['description']}},
                     active='notes')
+
+        # 404 (zie 404-PAGINA bovenaan); taalwisselaar → homepage van elke taal
+        nf = texts[lang]['notfound']
+        add(texts, lang, '404.html', '404.html',
+            alt_paths={l: '' for l in LANGS},
+            extra={**common, 'page': {'title': f'{nf["label"]} — {nf["title"]} — Ali Tunç',
+                                      'description': nf['text']}},
+            error_page=True)
     return pages
 
 

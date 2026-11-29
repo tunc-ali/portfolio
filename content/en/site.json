@@ -30,5 +30,11 @@
     "title": "Lab notes",
     "intro": "What I try out in the lab, written up as theory and practice.",
     "back": "← all lab notes"
+  },
+  "notfound": {
+    "label": "404",
+    "title": "page not found",
+    "text": "This page doesn't exist (anymore), or the address was mistyped. Pick a page below.",
+    "home": "Homepage"
   }
 }

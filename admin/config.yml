@@ -102,7 +102,7 @@ collections:
     format: json
     files:
     - name: site
-      label: Algemeen (menu, footer, contactblok, lab notes)
+      label: Algemeen (menu, footer, contactblok, lab notes, 404)
       file: content/{{locale}}/site.json
       i18n: true
       fields:
@@ -242,6 +242,32 @@ collections:
           widget: string
           i18n: true
           hint: Boven elk artikel, bv. ← alle lab notes.
+      - name: notfound
+        label: 404-pagina (adres bestaat niet)
+        widget: object
+        i18n: true
+        collapsed: true
+        fields:
+        - name: label
+          label: Klein label
+          widget: string
+          i18n: true
+          hint: Groen labeltje boven de titel, bv. 404. Ook het begin van de titel in het browsertabblad.
+        - name: title
+          label: Titel
+          widget: string
+          i18n: true
+          hint: Kort, kleine letters, bv. pagina niet gevonden.
+        - name: text
+          label: Tekst
+          widget: text              # ↔ MULTILINE_KEYS in build.py
+          i18n: true
+          hint: Eén of twee zinnen onder de titel. Ook de beschrijving voor zoekmachines (de pagina zelf wordt niet geïndexeerd).
+        - name: home
+          label: 'Link: homepage'
+          widget: string
+          i18n: true
+          hint: Eerste link in de lijst onder ls ~/. De andere links zijn de menunamen.
     - name: home
       label: Home
       file: content/{{locale}}/home.json

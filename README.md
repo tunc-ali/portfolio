@@ -31,7 +31,7 @@ css/ js/ images/ vendor/ …   ┘   (checks + build)
 
   | CMS (Pagina's) | File | Page (NL / EN) |
   |---|---|---|
-  | Algemeen | `site.json` | navigation, footer, contact block, lab-notes texts (all pages) |
+  | Algemeen | `site.json` | navigation, footer, contact block, lab-notes texts, 404 page (all pages) |
   | Home | `home.json` | `/` · `/en/` |
   | Expertise | `expertise.json` | `/expertise.html` · `/en/expertise.html` |
   | Over mij | `about.json` | `/over-mij.html` · `/en/about.html` |
@@ -40,6 +40,12 @@ css/ js/ images/ vendor/ …   ┘   (checks + build)
   | Contact | `contact.json` | `/contact.html` · `/en/contact.html` |
 - Code changes: create a branch from `main`, open a pull request, test the deploy preview,
   then merge (squash).
+- **404 and redirects:** `build.py` generates `dist/404.html` (Dutch, shown by Netlify for
+  every unknown address) and `dist/en/404.html` from `templates/404.html`; texts are in the
+  `notfound` block of `site.json` (CMS: Pagina's → Algemeen). Both pages use absolute paths,
+  have no canonical/hreflang and are `noindex`. Redirects are in `netlify.toml`
+  (`[[redirects]]`, never `force = true`): two old page names (`/diensten.html`,
+  `/en/services.html`) and, as the **last** rule, `/en/*` → `/en/404.html` (status 404).
 
 ## 2. Working locally
 
@@ -295,7 +301,6 @@ briefly for testing.
 - Fix "Work with Local Repository" (see section 6).
 - Images inside lab notes (Markdown images in `build.py`).
 - Markdown in notes: two spaces at the end of a line → line break (`<br>`).
-- Site-style 404 page (NL/EN).
 - News section: RSS-based update of the security news.
 - Signed commits: SSH signing key for local commits ("Verified" on GitHub; vigilant mode
   optional).

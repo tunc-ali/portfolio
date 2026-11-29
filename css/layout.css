@@ -314,10 +314,20 @@ footer {
     text-align: center; font-size: 0.95rem;
   }
 
-  /* LOC-balk blijft zichtbaar; SYS-tekst weg om plaats te maken */
+  /* LOC-balk blijft zichtbaar; SYS-tekst weg om plaats te maken.
+     Eén regel met vaste hoogte: niets verspringt wanneer LOC/IP binnenkomen.
+     Coördinaten verborgen (alleen plaats + IP, zie .loc-coords in
+     js/ip-location.js); wat dan nog niet past, krijgt "…". */
   .nav-sys { display: none; }
-  .nav-loc { flex: 1; }
-  .nav-loc .nav-meta { min-width: 0; overflow-wrap: anywhere; }
+  .nav-bottom { height: 2rem; padding-top: 0; padding-bottom: 0; }
+  .nav-loc {
+    flex: 1; min-width: 0;
+    display: block; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis;
+  }
+  .nav-loc .nav-meta { letter-spacing: 0.04em; }
+  .nav-loc .nav-ip { margin-left: 0.75rem; }
+  .loc-coords { display: none; }
 
   /* Footer */
   footer {
@@ -325,6 +335,16 @@ footer {
     text-align: center;
     padding: 1rem 1.5rem;
   }
+}
+
+/* Heel smal scherm: signaalbalkjes weg, zodat plaats + IP volledig passen */
+@media (max-width: 380px) {
+  .nav-bottom .sig-bars { display: none; }
+  .nav-loc .nav-meta { letter-spacing: 0; }
+}
+@media (max-width: 340px) {
+  .nav-loc .nav-meta { font-size: 0.66rem; }
+  .nav-loc .nav-ip { margin-left: 0.5rem; }
 }
 
 /* ── ZONDER JAVASCRIPT ────────────────────────────────────────

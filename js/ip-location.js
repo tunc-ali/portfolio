@@ -49,10 +49,20 @@
     const place = [clean(geo.city) || clean(geo.region), clean(geo.cc)]
       .filter(Boolean)
       .join(', ');
-    const text = [coords, place].filter(Boolean).join(' — ');
-    if (!text) return false;
+    if (!coords && !place) return false;
 
-    locEl.textContent = text;            // textContent: nooit HTML uit de API
+    // Coördinaten in een eigen <span class="loc-coords">: op een smal scherm
+    // verbergt css/layout.css die, zodat de LOC-balk op één regel blijft.
+    // Alleen als er ook een plaats is; anders blijven de coördinaten gewoon staan.
+    // Tekst altijd via textContent/createTextNode: nooit HTML uit de API.
+    if (coords && place) {
+      const coordsEl = document.createElement('span');
+      coordsEl.className = 'loc-coords';
+      coordsEl.textContent = `${coords} — `;
+      locEl.replaceChildren(coordsEl, document.createTextNode(place));
+    } else {
+      locEl.textContent = coords || place;
+    }
 
     // Coördinaten delen met andere scripts op de pagina (wereldbol op de home)
     const lat = Number(geo.lat), lon = Number(geo.lon);

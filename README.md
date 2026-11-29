@@ -308,6 +308,12 @@ briefly for testing.
   method, `HEAD` included → `405` with `Allow: GET`), `Cache-Control: no-store, private`,
   `nosniff`, no CORS header, nothing is logged. Headers are set in the code, because
   `[[headers]]` in `netlify.toml` do not apply to edge function responses.
+  Known and accepted: Netlify's own geolocation (`context.geo`) follows an `X-Forwarded-For`
+  header sent by the client (tested: a fake value changed country and coordinates, not
+  `context.ip`). It only changes the requester's own response, which is not cached or stored.
+- LOC bar without city or region (common on mobile IPv6): the full country name is shown in
+  the page language (`Intl.DisplayNames`: "België" / "Belgium"), or the country code if that
+  fails.
 - Edge function limits: the Legacy Free plan includes 1 million edge function invocations per
   month; what happens above that is not clearly documented by Netlify. A visitor makes at most
   one call per browser tab (the result is cached in `sessionStorage`). Check now and then under

@@ -39,13 +39,29 @@
     return `${Math.abs(lat).toFixed(4)}° ${ns}, ${Math.abs(lon).toFixed(4)}° ${ew}`;
   }
 
+  // Landcode → landnaam in de taal van de pagina (nl: "België", en: "Belgium").
+  // Geen geldige code, geen Intl.DisplayNames of een fout → de code zelf.
+  function countryName(cc) {
+    if (!/^[A-Za-z]{2}$/.test(cc)) return cc;
+    try {
+      const lang = document.documentElement.lang || 'nl';
+      const name = new Intl.DisplayNames([lang], { type: 'region' }).of(cc.toUpperCase());
+      return typeof name === 'string' && name ? name : cc;
+    } catch (e) {
+      return cc;
+    }
+  }
+
   function render(geo) {
     const coords = formatCoords(Number(geo.lat), Number(geo.lon));
-    // Plaats: stad → anders regio → anders alleen het land
+    // Plaats: stad → anders regio (+ landcode) → anders de volledige landnaam
+    // (Netlify geeft bij mobiel IPv6 vaak alleen het land).
     const clean = v => (typeof v === 'string' ? v.trim().slice(0, 40).toUpperCase() : '');
-    const place = [clean(geo.city) || clean(geo.region), clean(geo.cc)]
-      .filter(Boolean)
-      .join(', ');
+    const area = clean(geo.city) || clean(geo.region);
+    const cc = typeof geo.cc === 'string' ? geo.cc.trim() : '';
+    const place = area
+      ? [area, clean(cc)].filter(Boolean).join(', ')
+      : clean(countryName(cc));
     if (!coords && !place) return false;
 
     // Coördinaten in een eigen <span class="loc-coords">: op een smal scherm

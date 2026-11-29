@@ -197,6 +197,7 @@
   column-gap: 1.25rem; min-width: 0;
 }
 .nav-ip[hidden] { display: none; }
+.ip-short { display: none; }               /* korte IPv6-vorm, zie ≤900px */
 .nav-status-alt { display: none; color: var(--accent); letter-spacing: 0.1em; margin-right: 0.5rem; }
 
 .sig-bars {
@@ -319,7 +320,7 @@ footer {
      Coördinaten verborgen (alleen plaats + IP, zie .loc-coords in
      js/ip-location.js). Past het niet, dan krimpt alleen het LOC-deel
      (plaats krijgt "…"); het IP-deel wordt nooit ingekort (IPv4).
-     Een IPv6-adres kan op een smal scherm wel afgeknipt worden. */
+     Een IPv6-adres wordt hier kort getoond (eerste 4 groepen + "…"). */
   .nav-sys { display: none; }
   .nav-bottom { height: 2rem; padding-top: 0; padding-bottom: 0; }
   .nav-loc {
@@ -334,6 +335,9 @@ footer {
   }
   .nav-loc > .nav-ip { flex: none; }
   .loc-coords { display: none; }
+  /* IPv6: alleen de korte vorm (eerste 4 groepen + "…"), zie js/ip-location.js */
+  .ip-full { display: none; }
+  .ip-short { display: inline; }
 
   /* Footer */
   footer {

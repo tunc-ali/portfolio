@@ -317,16 +317,22 @@ footer {
   /* LOC-balk blijft zichtbaar; SYS-tekst weg om plaats te maken.
      Eén regel met vaste hoogte: niets verspringt wanneer LOC/IP binnenkomen.
      Coördinaten verborgen (alleen plaats + IP, zie .loc-coords in
-     js/ip-location.js); wat dan nog niet past, krijgt "…". */
+     js/ip-location.js). Past het niet, dan krimpt alleen het LOC-deel
+     (plaats krijgt "…"); het IP-deel wordt nooit ingekort (IPv4).
+     Een IPv6-adres kan op een smal scherm wel afgeknipt worden. */
   .nav-sys { display: none; }
   .nav-bottom { height: 2rem; padding-top: 0; padding-bottom: 0; }
   .nav-loc {
     flex: 1; min-width: 0;
-    display: block; white-space: nowrap;
+    flex-wrap: nowrap; column-gap: 0.75rem;
+    overflow: hidden;
+  }
+  .nav-loc > .nav-meta { white-space: nowrap; letter-spacing: 0.04em; }
+  .nav-loc > .nav-meta:not(.nav-ip) {
+    flex: 0 1 auto; min-width: 0;
     overflow: hidden; text-overflow: ellipsis;
   }
-  .nav-loc .nav-meta { letter-spacing: 0.04em; }
-  .nav-loc .nav-ip { margin-left: 0.75rem; }
+  .nav-loc > .nav-ip { flex: none; }
   .loc-coords { display: none; }
 
   /* Footer */
@@ -337,14 +343,16 @@ footer {
   }
 }
 
-/* Heel smal scherm: signaalbalkjes weg, zodat plaats + IP volledig passen */
-@media (max-width: 380px) {
+/* Smal scherm: signaalbalkjes weg, meer plaats voor plaats + IP */
+@media (max-width: 480px) {
   .nav-bottom .sig-bars { display: none; }
-  .nav-loc .nav-meta { letter-spacing: 0; }
+}
+@media (max-width: 380px) {
+  .nav-loc > .nav-meta { letter-spacing: 0; }
 }
 @media (max-width: 340px) {
-  .nav-loc .nav-meta { font-size: 0.66rem; }
-  .nav-loc .nav-ip { margin-left: 0.5rem; }
+  .nav-loc > .nav-meta { font-size: 0.66rem; }
+  .nav-loc { column-gap: 0.5rem; }
 }
 
 /* ── ZONDER JAVASCRIPT ────────────────────────────────────────

@@ -30,5 +30,11 @@
     "title": "Lab notes",
     "intro": "Wat ik in het lab uittest, opgeschreven als theorie en praktijk.",
     "back": "← alle lab notes"
+  },
+  "notfound": {
+    "label": "404",
+    "title": "pagina niet gevonden",
+    "text": "Deze pagina bestaat niet (meer), of het adres is verkeerd getypt. Kies hieronder een pagina.",
+    "home": "Homepage"
   }
 }

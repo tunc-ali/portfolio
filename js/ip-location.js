@@ -72,7 +72,22 @@
       document.dispatchEvent(new CustomEvent('visitor-geo', { detail: { lat, lon } }));
     }
     if (ipEl && ipWrap && isIp(geo.ip)) {
-      ipEl.textContent = geo.ip;
+      const groups = geo.ip.split(':');
+      if (groups.length > 4) {
+        // IPv6: volledig adres + korte vorm (eerste 4 groepen + "…").
+        // css/layout.css toont op een smal scherm (≤900px) alleen de korte vorm,
+        // zodat de plaats ernaast zichtbaar blijft. IPv4 wordt nooit ingekort.
+        const full = document.createElement('span');
+        full.className = 'ip-full';
+        full.textContent = geo.ip;
+        const short = document.createElement('span');
+        short.className = 'ip-short';
+        short.textContent = `${groups.slice(0, 4).join(':')}…`;
+        ipEl.replaceChildren(full, short);
+        ipEl.title = geo.ip;               // volledig adres bij aanwijzen/lang tikken
+      } else {
+        ipEl.textContent = geo.ip;
+      }
       ipWrap.hidden = false;
     }
     return true;

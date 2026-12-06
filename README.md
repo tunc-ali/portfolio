@@ -299,8 +299,18 @@ briefly for testing.
 - Site pages: CSP (`default-src 'none'`, everything only from this site, no inline scripts
   or styles, `form-action 'self'`, `frame-ancestors 'none'`), `X-Frame-Options: DENY`,
   `nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` (all
-  device features off) and `Cross-Origin-Opener-Policy: same-origin`. CSS, JS, JSON and
+  device features off), `Cross-Origin-Opener-Policy: same-origin` and
+  `Strict-Transport-Security: max-age=31536000; includeSubDomains`. CSS, JS, JSON and
   `vendor/` files get `nosniff`.
+  - HSTS: one year, including all subdomains of `alitunc.net`; **never `preload`** (the
+    build refuses it; a preload entry takes months to remove). The DNS has only `@` and `www`,
+    both HTTPS on Netlify. **Before adding any subdomain, make sure it serves HTTPS**:
+    browsers that visited the site refuse plain HTTP on every subdomain for a year.
+  - The value has one source: `SITE_HSTS` in `build.py`; the build checks every page rule
+    and allows HSTS nowhere else. It only matters on the own domain; deploy previews
+    (`*.netlify.app`) get Netlify's own HSTS.
+  - Undo: revert the pull request. Browsers keep the policy until `max-age` runs out, so
+    to really end it, send `max-age=0` for a while instead of removing the header.
   - The rules in `netlify.toml` list every page path **explicitly**: `/`, `/en/` and each
     page with and without `.html` (Netlify also serves `contact.html` on `/contact`; a
     redirect without `force` does not fire there), plus `/lab-notes/*` and
@@ -373,7 +383,6 @@ the build fails and nothing can be deployed** until the date is updated.
 - Signed commits: SSH signing key for local commits ("Verified" on GitHub; vigilant mode
   optional).
 - Hardening phase (site CSP and security headers: done, see section 7). Remaining:
-  - HSTS with `includeSubDomains` (no preload), only after checking all subdomains in DNS.
   - Secret scan of the full git history (gitleaks).
   - Checks on old hosting addresses.
   - Periodic check for other deploy targets connected to the repository (GitHub → Settings →

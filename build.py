@@ -77,6 +77,8 @@ CONTROLES (elke fout stopt de build)
         /lab-notes/*, /en/lab-notes/*) heeft precies één headerregel; alle paginaregels zijn
         identiek, met precies één CSP-header (Content-Security-Policy of …-Report-Only) = SITE_CSP
       - een * in een headerpad alleen in ALLOWED_WILDCARDS (geen "/*", geen "/*.html")
+      - elke paginaregel heeft precies één Strict-Transport-Security = SITE_HSTS; HSTS
+        nergens anders en nooit met preload
     .well-known/security.txt (RFC 9116, zie SECURITY.TXT)
       - UTF-8 zonder BOM, alleen LF (geen CR), geen tabs/stuurtekens, eindigt op een regeleinde
       - alleen bekende velden; geen PGP-handtekening
@@ -129,6 +131,8 @@ SECURITY HEADERS
     contact.html ook op /contact). Nooit "/*" of "/*.html": op Netlify past * ook over "/"
     heen, dus zo'n regel raakt ook /admin (twee CSP's → het CMS breekt). Een nieuwe pagina
     in PAGES = twee nieuwe headerregels in netlify.toml (de build zegt welke ontbreken).
+    HSTS (Strict-Transport-Security) staat ook op die paginaregels: SITE_HSTS, 1 jaar +
+    includeSubDomains, NOOIT preload (de build weigert preload).
     De CSP staat op één plek als bron: SITE_CSP hieronder. De build controleert dat
     netlify.toml exact dezelfde CSP gebruikt.
     Onbekende adressen passen op geen headerregel; daarom krijgen ALLEEN de twee
@@ -238,6 +242,9 @@ NETLIFY_TOML = 'netlify.toml'
 ALLOWED_WILDCARDS = {'/admin/*', '/images/uploads/*', f'/{NOTES_DIR}/*', f'/en/{NOTES_DIR}/*',
                      '/css/*', '/js/*', '/json/*', '/vendor/*', '/.well-known/*'}
 CSP_HEADERS = ('Content-Security-Policy', 'Content-Security-Policy-Report-Only')
+# HSTS op alle paginaregels: 1 jaar + subdomeinen, NOOIT preload (zie SECURITY HEADERS)
+SITE_HSTS = 'max-age=31536000; includeSubDomains'
+HSTS_HEADER = 'Strict-Transport-Security'
 
 SECURITY_TXT = '.well-known/security.txt'
 SECURITY_TXT_FIELDS = {'acknowledgments', 'canonical', 'contact', 'csaf', 'encryption', 'expires',
@@ -1303,10 +1310,25 @@ def check_netlify(errors):
             errors.add(f'{NETLIFY_TOML}: "{p}" moet precies één van {", ".join(CSP_HEADERS)} hebben')
         elif values[csp[0]] != SITE_CSP:
             errors.add(f'{NETLIFY_TOML}: CSP voor "{p}" is niet gelijk aan SITE_CSP in build.py')
+        hsts = [k for k in values if k.lower() == HSTS_HEADER.lower()]
+        if hsts != [HSTS_HEADER] or values[HSTS_HEADER] != SITE_HSTS:
+            errors.add(f'{NETLIFY_TOML}: "{p}" moet precies één {HSTS_HEADER} = "{SITE_HSTS}" hebben')
         if first is None:
             first = (p, values)
         elif values != first[1]:
             errors.add(f'{NETLIFY_TOML}: headers voor "{p}" verschillen van die voor "{first[0]}"')
+
+    # HSTS: nooit preload, en alleen op de paginaregels (één plek, één waarde)
+    pages = set(doc_header_paths())
+    for r in rules:
+        for k, v in r.get('values', {}).items():
+            if k.lower() != HSTS_HEADER.lower():
+                continue
+            if 'preload' in str(v).lower():
+                errors.add(f'{NETLIFY_TOML}: {HSTS_HEADER} voor "{r.get("for")}" bevat preload '
+                           f'(niet toegestaan: moeilijk terug te draaien)')
+            if r.get('for') not in pages:
+                errors.add(f'{NETLIFY_TOML}: {HSTS_HEADER} alleen op de paginaregels, niet op "{r.get("for")}"')
 
     # Redirects: nooit force; /en/* als laatste
     for r in redirects:

@@ -293,6 +293,27 @@ briefly for testing.
   `frame-ancestors 'none'`, `noindex`, `Cache-Control: no-store`, `Permissions-Policy`,
   `Referrer-Policy: no-referrer`. Also excluded in `robots.txt`.
 - `/images/uploads/*`: `nosniff` and a sandbox CSP.
+- Site pages: CSP (`default-src 'none'`, everything only from this site, no inline scripts
+  or styles, `form-action 'self'`, `frame-ancestors 'none'`), `X-Frame-Options: DENY`,
+  `nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` (all
+  device features off) and `Cross-Origin-Opener-Policy: same-origin`. CSS, JS, JSON and
+  `vendor/` files get `nosniff`.
+  - The rules in `netlify.toml` list every page path **explicitly**: `/`, `/en/` and each
+    page with and without `.html` (Netlify also serves `contact.html` on `/contact`; a
+    redirect without `force` does not fire there), plus `/lab-notes/*` and
+    `/en/lab-notes/*`. **Never `/*` or `/*.html`**: on Netlify `*` also matches across `/`,
+    so `/*.html` hit `/admin/index.html` as well (two CSPs → the CMS breaks). What Netlify
+    does when a path matches several rules is not documented.
+  - A new page in `PAGES` needs two header rules (with and without `.html`); the build
+    names the missing ones.
+  - The CSP has one source: `SITE_CSP` in `build.py`. The build fails if `netlify.toml`
+    differs, if the page rules are not identical, if a page path has no rule or two, or if
+    a `*` is used outside the allowed rules (`ALLOWED_WILDCARDS`).
+  - Unknown addresses (404) match no header rule; the two 404 pages therefore carry the same
+    CSP as `<meta http-equiv>` (without `frame-ancestors`, which a meta tag cannot set).
+  - Something blocked after a change (script, style, image, connection)? Browser console
+    (F12) shows "Refused to …" with the directive. Add the source to `SITE_CSP` **and**
+    `netlify.toml`; never `'unsafe-inline'` for scripts.
 - Notes: HTML in a note is always shown as text, never executed; only safe link types.
 - Content denylist (`content-denylist.txt`): employer, address, phone numbers and e-mail
   addresses can never be published by accident.
@@ -333,7 +354,9 @@ briefly for testing.
 - News section: RSS-based update of the security news.
 - Signed commits: SSH signing key for local commits ("Verified" on GitHub; vigilant mode
   optional).
-- Hardening phase: CSP and security headers for the whole site, HSTS, secret scan of the
-  full git history (gitleaks), checks on old hosting addresses, and a periodic check for other
-  deploy targets connected to the repository (GitHub → Settings → Integrations / Applications,
-  webhooks).
+- Hardening phase (site CSP and security headers: done, see section 7). Remaining:
+  - HSTS with `includeSubDomains` (no preload), only after checking all subdomains in DNS.
+  - Secret scan of the full git history (gitleaks).
+  - Checks on old hosting addresses.
+  - Periodic check for other deploy targets connected to the repository (GitHub → Settings →
+    Integrations / Applications, webhooks).

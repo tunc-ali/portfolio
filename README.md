@@ -354,7 +354,9 @@ briefly for testing.
 - News section: RSS-based update of the security news.
 - Signed commits: SSH signing key for local commits ("Verified" on GitHub; vigilant mode
   optional).
-- Hardening phase: CSP and security headers for the whole site, HSTS, secret scan of the
-  full git history (gitleaks), checks on old hosting addresses, and a periodic check for other
-  deploy targets connected to the repository (GitHub → Settings → Integrations / Applications,
-  webhooks).
+- Hardening phase (site CSP and security headers: done, see section 7). Remaining:
+  - HSTS with `includeSubDomains` (no preload), only after checking all subdomains in DNS.
+  - Secret scan of the full git history (gitleaks).
+  - Checks on old hosting addresses.
+  - Periodic check for other deploy targets connected to the repository (GitHub → Settings →
+    Integrations / Applications, webhooks).

@@ -71,6 +71,12 @@ CONTROLES (elke fout stopt de build)
       - in content/, gepubliceerde lab notes en alle eigen tekst in dist/ (HTML, JSON,
         YAML, TXT, XML; niet vendor/ en json/news|globe|topology.json)
       - treffers worden in de log half getoond; het bestand ontbreekt → fout
+    netlify.toml (zie SECURITY HEADERS)
+      - geldige TOML; geen headerregel voor "/*"; geen redirect met force = true
+      - elke paginaregel uit DOC_HEADER_PATHS bestaat precies één keer, alle zes identiek,
+        met precies één CSP-header (Content-Security-Policy of …-Report-Only) = SITE_CSP
+      - elke pagina uit PAGES heeft een 301 van het adres zonder .html (en /index → /)
+      - de redirect /en/* → /en/404.html is de laatste regel
     algemeen
       - geen symbolische links in wat naar dist/ gaat
       - elke template-sleutel moet bestaan
@@ -107,6 +113,15 @@ LAB NOTES (artikels)
     De 404 kan op elke diepte verschijnen (/a/b/c), daarom gebruiken deze twee pagina's
     absolute paden (/css/…, /en/…). Geen canonical/hreflang, wel noindex.
 
+SECURITY HEADERS
+    De site-headers (CSP, X-Frame-Options, …) staan in netlify.toml, alleen op paden van
+    pagina's (DOC_HEADER_PATHS), nooit op "/*" (zou overlappen met /admin en de uploads).
+    De CSP staat op één plek als bron: SITE_CSP hieronder. De build controleert dat
+    netlify.toml exact dezelfde CSP gebruikt.
+    Onbekende adressen passen op geen headerregel; daarom krijgen ALLEEN de twee
+    404-pagina's dezelfde CSP als <meta http-equiv> (zonder frame-ancestors: niet
+    toegestaan in meta). De gewone pagina's krijgen geen meta-CSP.
+
 TEMPLATE-SYNTAX (bewust minimaal, alleen de standaardbibliotheek van Python)
     {{ pad.naar.sleutel }}                tekst, HTML wordt ge-escaped
     {{{ pad.naar.sleutel }}}              ruwe HTML (alleen voor tekst met <strong> e.d.)
@@ -119,6 +134,7 @@ import json
 import re
 import shutil
 import sys
+import tomllib
 import unicodedata
 from pathlib import Path
 
@@ -190,6 +206,21 @@ SECTION_FILE = {section: fname for fname, (section, _) in PAGE_FILES.items()}
 PID_FILE = {pid: fname for fname, (_, pid) in PAGE_FILES.items()}
 
 # Verboden inhoud (werkgever, adres, telefoon, e-mail, …): zie content-denylist.txt.
+# Content-Security-Policy van de site (bron voor netlify.toml en de <meta> op de 404-pagina's).
+# Alles van de eigen origin; geen inline scripts of stijlen, geen externe domeinen.
+SITE_CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; "
+            "font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; "
+            "base-uri 'none'; object-src 'none'")
+# Zelfde beleid voor <meta>: frame-ancestors werkt daar niet (browser waarschuwt)
+CSP_META = '; '.join(d for d in SITE_CSP.split('; ') if not d.startswith('frame-ancestors'))
+NETLIFY_TOML = 'netlify.toml'
+# Paginapaden met de site-headers in netlify.toml (geen "/*", zie SECURITY HEADERS)
+DOC_HEADER_PATHS = tuple(p for lang in LANGS for p in (
+    f'/{"" if lang == DEFAULT_LANG else lang + "/"}',
+    f'/{"" if lang == DEFAULT_LANG else lang + "/"}*.html',
+    f'/{"" if lang == DEFAULT_LANG else lang + "/"}{NOTES_DIR}/*'))
+CSP_HEADERS = ('Content-Security-Policy', 'Content-Security-Policy-Report-Only')
+
 DENYLIST = 'content-denylist.txt'
 # dist/-bestanden die op verboden inhoud gecontroleerd worden (naast de HTML-pagina's)
 SCAN_EXT = {'.html', '.json', '.yml', '.yaml', '.txt', '.xml'}
@@ -1196,6 +1227,57 @@ def terminal_data(t, urls):
     })
 
 
+# ── netlify.toml: security headers + redirects ────────────────
+def check_netlify(errors):
+    path = ROOT / NETLIFY_TOML
+    try:
+        conf = tomllib.loads(path.read_text(encoding='utf-8'))
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as e:
+        errors.add(f'{NETLIFY_TOML}: niet te lezen ({e})')
+        return
+    rules = conf.get('headers', [])
+    redirects = conf.get('redirects', [])
+    if not isinstance(rules, list) or not isinstance(redirects, list):
+        errors.add(f'{NETLIFY_TOML}: [[headers]] en [[redirects]] moeten lijsten zijn')
+        return
+
+    # Headers: geen "/*", elke paginaregel precies één keer en allemaal gelijk
+    if any(r.get('for') == '/*' for r in rules):
+        errors.add(f'{NETLIFY_TOML}: headerregel voor "/*" — overlapt met /admin en /images/uploads')
+    first = None
+    for p in DOC_HEADER_PATHS:
+        found = [r for r in rules if r.get('for') == p]
+        if len(found) != 1:
+            errors.add(f'{NETLIFY_TOML}: headerregel voor "{p}" moet precies één keer bestaan '
+                       f'(nu {len(found)}×)')
+            continue
+        values = found[0].get('values', {})
+        csp = [k for k in values if k in CSP_HEADERS]
+        if len(csp) != 1:
+            errors.add(f'{NETLIFY_TOML}: "{p}" moet precies één van {", ".join(CSP_HEADERS)} hebben')
+        elif values[csp[0]] != SITE_CSP:
+            errors.add(f'{NETLIFY_TOML}: CSP voor "{p}" is niet gelijk aan SITE_CSP in build.py')
+        if first is None:
+            first = (p, values)
+        elif values != first[1]:
+            errors.add(f'{NETLIFY_TOML}: headers voor "{p}" verschillen van die voor "{first[0]}"')
+
+    # Redirects: nooit force; adres zonder .html → pagina (301); /en/* als laatste
+    for r in redirects:
+        if r.get('force'):
+            errors.add(f'{NETLIFY_TOML}: redirect {r.get("from")} heeft force = true (niet toegestaan)')
+    pairs = {(r.get('from'), r.get('to'), r.get('status')) for r in redirects}
+    for lang in LANGS:
+        d = f'/{lang_dir(lang)}'
+        for names in PAGES.values():
+            name = names[lang]
+            want = (d + name[:-len('.html')], d if name == 'index.html' else d + name, 301)
+            if want not in pairs:
+                errors.add(f'{NETLIFY_TOML}: redirect ontbreekt: {want[0]} → {want[1]} (301)')
+    if not redirects or redirects[-1].get('from') != '/en/*':
+        errors.add(f'{NETLIFY_TOML}: de redirect /en/* → /en/404.html moet de laatste regel zijn')
+
+
 # ── Pagina's renderen (in het geheugen) ───────────────────────
 def render_page(texts, lang, rel_path, template, alt_paths, extra, page_opts=None, active=None, hreflangs=LANGS,
                 error_page=False):
@@ -1243,7 +1325,7 @@ def render_page(texts, lang, rel_path, template, alt_paths, extra, page_opts=Non
         **extra,
     }
     if error_page:
-        ctx.update(canonical='', alts=[], x_default='', noindex=True)
+        ctx.update(canonical='', alts=[], x_default='', noindex=True, csp_meta=CSP_META)
     try:
         ctx['terminal_json'] = terminal_data(texts[lang], ctx['url'])
     except (KeyError, TypeError) as e:
@@ -1334,6 +1416,7 @@ def build(list_output=False):
     notes = {lang: load_notes(lang, errors, drafts) for lang in LANGS}
     check_notes_parity(notes, drafts, errors)
     check_uploads(errors)
+    check_netlify(errors)
     files = static_files(errors)
     deny = load_denylist(errors)
     if deny and texts_ok:

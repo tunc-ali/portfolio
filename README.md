@@ -45,7 +45,9 @@ css/ js/ images/ vendor/ …   ┘   (checks + build)
   `notfound` block of `site.json` (CMS: Pagina's → Algemeen). Both pages use absolute paths,
   have no canonical/hreflang and are `noindex`. Redirects are in `netlify.toml`
   (`[[redirects]]`, never `force = true`): two old page names (`/diensten.html`,
-  `/en/services.html`) and, as the **last** rule, `/en/*` → `/en/404.html` (status 404).
+  `/en/services.html`), every page address without `.html` → the page (`/contact` →
+  `/contact.html`, `/index` → `/`, 301) and, as the **last** rule, `/en/*` → `/en/404.html`
+  (status 404). A new page in `PAGES` needs its own redirect; the build checks this.
 - **Edge function `/api/loc`:** `netlify/edge-functions/loc.js` returns the visitor's own IP
   and approximate location for the LOC bar under the navigation (`js/ip-location.js`). Netlify
   deploys it straight from the repository (it is not in `dist/` and not in `STATIC`); no
@@ -293,6 +295,22 @@ briefly for testing.
   `frame-ancestors 'none'`, `noindex`, `Cache-Control: no-store`, `Permissions-Policy`,
   `Referrer-Policy: no-referrer`. Also excluded in `robots.txt`.
 - `/images/uploads/*`: `nosniff` and a sandbox CSP.
+- Site pages: CSP (`default-src 'none'`, everything only from this site, no inline scripts
+  or styles, `form-action 'self'`, `frame-ancestors 'none'`), `X-Frame-Options: DENY`,
+  `nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` (all
+  device features off) and `Cross-Origin-Opener-Policy: same-origin`. CSS, JS, JSON and
+  `vendor/` files get `nosniff`.
+  - The rules in `netlify.toml` cover only page paths (`/`, `/*.html`, `/en/`, `/en/*.html`,
+    `/lab-notes/*`, `/en/lab-notes/*`), **never `/*`**: Netlify does not document what
+    happens when a path matches several rules, and a second CSP on `/admin` would break the
+    CMS. Addresses without `.html` are redirected to the page, so they get the headers too.
+  - The CSP has one source: `SITE_CSP` in `build.py`. The build fails if `netlify.toml`
+    differs, if the six page rules are not identical, or if a page redirect is missing.
+  - Unknown addresses (404) match no header rule; the two 404 pages therefore carry the same
+    CSP as `<meta http-equiv>` (without `frame-ancestors`, which a meta tag cannot set).
+  - Something blocked after a change (script, style, image, connection)? Browser console
+    (F12) shows "Refused to …" with the directive. Add the source to `SITE_CSP` **and**
+    `netlify.toml`; never `'unsafe-inline'` for scripts.
 - Notes: HTML in a note is always shown as text, never executed; only safe link types.
 - Content denylist (`content-denylist.txt`): employer, address, phone numbers and e-mail
   addresses can never be published by accident.

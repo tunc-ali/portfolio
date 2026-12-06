@@ -11,8 +11,8 @@
   PYTHON_VERSION = "3.12"
 
 # ── Headers ──────────────────────────────────────────────────
-# Alleen /admin en de uploads. De rest van de site krijgt zijn CSP pas in de
-# hardening-fase (bewust: hier niets dat het gedrag van de site verandert).
+# Drie groepen die elkaar NIET overlappen: /admin (CMS), /images/uploads en de site
+# (pagina's + hun bestanden, verderop).
 
 # CMS (Sveltia): strikte CSP, alleen wat het CMS nodig heeft.
 # - script-src 'self'        : sveltia-cms.js + chunks/ staan lokaal (geen CDN)
@@ -56,6 +56,98 @@
     X-Content-Type-Options = "nosniff"
     Content-Security-Policy = "default-src 'none'; img-src 'self'; sandbox"
 
+# ── Site: security headers ───────────────────────────────────
+# Alleen op paden van PAGINA'S, bewust GEEN for = "/*": Netlify documenteert niet wat er
+# gebeurt als een pad op meerdere regels past (twee CSP's = de browser past ze allebei toe
+# → het CMS zou breken). Zo overlappen deze regels nooit met /admin of /images/uploads.
+# - De CSP hieronder MOET gelijk zijn aan SITE_CSP in build.py (de build controleert dat,
+#   ook dat de zes paginaregels identiek zijn). Geen inline scripts/stijlen op de site.
+# - Onbekende adressen (404) passen op geen regel: dist/404.html en dist/en/404.html
+#   hebben daarom dezelfde CSP als <meta> (zonder frame-ancestors, dat kan niet in meta).
+# - Uitzondering: /api/loc (edge function) zet zijn eigen headers in de code.
+# - Fase 1: Content-Security-Policy-Report-Only (meldingen alleen in de console).
+[[headers]]
+  for = "/"
+  [headers.values]
+    Content-Security-Policy-Report-Only = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'"
+    X-Frame-Options = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), midi=(), display-capture=(), accelerometer=(), gyroscope=(), magnetometer=(), xr-spatial-tracking=(), idle-detection=(), screen-wake-lock=(), publickey-credentials-get=()"
+    Cross-Origin-Opener-Policy = "same-origin"
+
+[[headers]]
+  for = "/*.html"
+  [headers.values]
+    Content-Security-Policy-Report-Only = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'"
+    X-Frame-Options = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), midi=(), display-capture=(), accelerometer=(), gyroscope=(), magnetometer=(), xr-spatial-tracking=(), idle-detection=(), screen-wake-lock=(), publickey-credentials-get=()"
+    Cross-Origin-Opener-Policy = "same-origin"
+
+[[headers]]
+  for = "/en/"
+  [headers.values]
+    Content-Security-Policy-Report-Only = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'"
+    X-Frame-Options = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), midi=(), display-capture=(), accelerometer=(), gyroscope=(), magnetometer=(), xr-spatial-tracking=(), idle-detection=(), screen-wake-lock=(), publickey-credentials-get=()"
+    Cross-Origin-Opener-Policy = "same-origin"
+
+[[headers]]
+  for = "/en/*.html"
+  [headers.values]
+    Content-Security-Policy-Report-Only = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'"
+    X-Frame-Options = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), midi=(), display-capture=(), accelerometer=(), gyroscope=(), magnetometer=(), xr-spatial-tracking=(), idle-detection=(), screen-wake-lock=(), publickey-credentials-get=()"
+    Cross-Origin-Opener-Policy = "same-origin"
+
+[[headers]]
+  for = "/lab-notes/*"
+  [headers.values]
+    Content-Security-Policy-Report-Only = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'"
+    X-Frame-Options = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), midi=(), display-capture=(), accelerometer=(), gyroscope=(), magnetometer=(), xr-spatial-tracking=(), idle-detection=(), screen-wake-lock=(), publickey-credentials-get=()"
+    Cross-Origin-Opener-Policy = "same-origin"
+
+[[headers]]
+  for = "/en/lab-notes/*"
+  [headers.values]
+    Content-Security-Policy-Report-Only = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'"
+    X-Frame-Options = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), midi=(), display-capture=(), accelerometer=(), gyroscope=(), magnetometer=(), xr-spatial-tracking=(), idle-detection=(), screen-wake-lock=(), publickey-credentials-get=()"
+    Cross-Origin-Opener-Policy = "same-origin"
+
+# Bestanden die de pagina's laden: nooit als een ander type interpreteren.
+# (/images/* bewust niet: overlapt met /images/uploads/*, dat al nosniff heeft.)
+[[headers]]
+  for = "/css/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+
+[[headers]]
+  for = "/js/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+
+[[headers]]
+  for = "/json/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+
+[[headers]]
+  for = "/vendor/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+
 # ── Redirects ────────────────────────────────────────────────
 # Nooit force = true: bestaat er een echt bestand op dat pad, dan wint het bestand.
 # Alleen adressen die echt in de git-geschiedenis bestonden (oude namen van pagina's).
@@ -67,6 +159,70 @@
 [[redirects]]
   from = "/en/services.html"
   to = "/en/expertise.html"
+  status = 301
+
+# Adressen zonder .html → de echte pagina (301). Zo krijgt elke pagina zijn security
+# headers (die gelden alleen voor /, /en/ en *.html). build.py controleert dat elke pagina
+# uit PAGES hier staat. Geen lus: het doel (.html) is een bestaand bestand en heeft zelf
+# geen regel.
+[[redirects]]
+  from = "/index"
+  to = "/"
+  status = 301
+
+[[redirects]]
+  from = "/expertise"
+  to = "/expertise.html"
+  status = 301
+
+[[redirects]]
+  from = "/over-mij"
+  to = "/over-mij.html"
+  status = 301
+
+[[redirects]]
+  from = "/projecten"
+  to = "/projecten.html"
+  status = 301
+
+[[redirects]]
+  from = "/contact"
+  to = "/contact.html"
+  status = 301
+
+[[redirects]]
+  from = "/cv"
+  to = "/cv.html"
+  status = 301
+
+[[redirects]]
+  from = "/en/index"
+  to = "/en/"
+  status = 301
+
+[[redirects]]
+  from = "/en/expertise"
+  to = "/en/expertise.html"
+  status = 301
+
+[[redirects]]
+  from = "/en/about"
+  to = "/en/about.html"
+  status = 301
+
+[[redirects]]
+  from = "/en/projects"
+  to = "/en/projects.html"
+  status = 301
+
+[[redirects]]
+  from = "/en/contact"
+  to = "/en/contact.html"
+  status = 301
+
+[[redirects]]
+  from = "/en/cv"
+  to = "/en/cv.html"
   status = 301
 
 # Engelse 404-pagina voor onbekende adressen onder /en/. MOET de laatste regel blijven.

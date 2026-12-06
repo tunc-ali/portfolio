@@ -1,0 +1,6 @@
+# Security contact for alitunc.net (RFC 9116). No e-mail: use the contact form.
+Contact: https://alitunc.net/contact.html
+Contact: https://alitunc.net/en/contact.html
+Expires: 2027-11-30T23:00:00Z
+Preferred-Languages: nl, en
+Canonical: https://alitunc.net/.well-known/security.txt

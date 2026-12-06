@@ -353,6 +353,12 @@
   [headers.values]
     X-Content-Type-Options = "nosniff"
 
+# security.txt (RFC 9116): Netlify levert .txt als text/plain; charset=UTF-8.
+[[headers]]
+  for = "/.well-known/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+
 # ── Redirects ────────────────────────────────────────────────
 # Nooit force = true: bestaat er een echt bestand op dat pad, dan wint het bestand.
 # Alleen adressen die echt in de git-geschiedenis bestonden (oude namen van pagina's).

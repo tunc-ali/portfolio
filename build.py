@@ -72,11 +72,11 @@ CONTROLES (elke fout stopt de build)
         YAML, TXT, XML; niet vendor/ en json/news|globe|topology.json)
       - treffers worden in de log half getoond; het bestand ontbreekt → fout
     netlify.toml (zie SECURITY HEADERS)
-      - geldige TOML; geen headerregel voor "/*"; geen redirect met force = true
-      - elke paginaregel uit DOC_HEADER_PATHS bestaat precies één keer, alle zes identiek,
-        met precies één CSP-header (Content-Security-Policy of …-Report-Only) = SITE_CSP
-      - elke pagina uit PAGES heeft een 301 van het adres zonder .html (en /index → /)
-      - de redirect /en/* → /en/404.html is de laatste regel
+      - geldige TOML; geen redirect met force = true; /en/* → /en/404.html is de laatste
+      - elk pad uit doc_header_paths() (/, /en/, elke pagina uit PAGES met .html én zonder,
+        /lab-notes/*, /en/lab-notes/*) heeft precies één headerregel; alle paginaregels zijn
+        identiek, met precies één CSP-header (Content-Security-Policy of …-Report-Only) = SITE_CSP
+      - een * in een headerpad alleen in ALLOWED_WILDCARDS (geen "/*", geen "/*.html")
     algemeen
       - geen symbolische links in wat naar dist/ gaat
       - elke template-sleutel moet bestaan
@@ -114,8 +114,11 @@ LAB NOTES (artikels)
     absolute paden (/css/…, /en/…). Geen canonical/hreflang, wel noindex.
 
 SECURITY HEADERS
-    De site-headers (CSP, X-Frame-Options, …) staan in netlify.toml, alleen op paden van
-    pagina's (DOC_HEADER_PATHS), nooit op "/*" (zou overlappen met /admin en de uploads).
+    De site-headers (CSP, X-Frame-Options, …) staan in netlify.toml, alleen op expliciete
+    paden van pagina's (doc_header_paths()): elke pagina met .html en zonder (Netlify toont
+    contact.html ook op /contact). Nooit "/*" of "/*.html": op Netlify past * ook over "/"
+    heen, dus zo'n regel raakt ook /admin (twee CSP's → het CMS breekt). Een nieuwe pagina
+    in PAGES = twee nieuwe headerregels in netlify.toml (de build zegt welke ontbreken).
     De CSP staat op één plek als bron: SITE_CSP hieronder. De build controleert dat
     netlify.toml exact dezelfde CSP gebruikt.
     Onbekende adressen passen op geen headerregel; daarom krijgen ALLEEN de twee
@@ -214,11 +217,10 @@ SITE_CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 's
 # Zelfde beleid voor <meta>: frame-ancestors werkt daar niet (browser waarschuwt)
 CSP_META = '; '.join(d for d in SITE_CSP.split('; ') if not d.startswith('frame-ancestors'))
 NETLIFY_TOML = 'netlify.toml'
-# Paginapaden met de site-headers in netlify.toml (geen "/*", zie SECURITY HEADERS)
-DOC_HEADER_PATHS = tuple(p for lang in LANGS for p in (
-    f'/{"" if lang == DEFAULT_LANG else lang + "/"}',
-    f'/{"" if lang == DEFAULT_LANG else lang + "/"}*.html',
-    f'/{"" if lang == DEFAULT_LANG else lang + "/"}{NOTES_DIR}/*'))
+# Headerpaden in netlify.toml met een * die mogen (beginnen elk met hun eigen map en
+# raken elkaar dus niet). Alle andere paden zijn exact (zie SECURITY HEADERS).
+ALLOWED_WILDCARDS = {'/admin/*', '/images/uploads/*', f'/{NOTES_DIR}/*', f'/en/{NOTES_DIR}/*',
+                     '/css/*', '/js/*', '/json/*', '/vendor/*'}
 CSP_HEADERS = ('Content-Security-Policy', 'Content-Security-Policy-Report-Only')
 
 DENYLIST = 'content-denylist.txt'
@@ -1228,6 +1230,23 @@ def terminal_data(t, urls):
 
 
 # ── netlify.toml: security headers + redirects ────────────────
+def doc_header_paths():
+    """Alle paden die de site-headers moeten krijgen: /, /en/, elke pagina uit PAGES met
+       .html en zonder (index alleen met .html; /index stuurt Netlify zelf door naar /),
+       en de lab notes."""
+    paths = []
+    for lang in LANGS:
+        d = f'/{lang_dir(lang)}'
+        paths.append(d)
+        for names in PAGES.values():
+            name = names[lang]
+            paths.append(d + name)
+            if name != 'index.html':
+                paths.append(d + name[:-len('.html')])
+        paths.append(f'{d}{NOTES_DIR}/*')
+    return paths
+
+
 def check_netlify(errors):
     path = ROOT / NETLIFY_TOML
     try:
@@ -1241,11 +1260,14 @@ def check_netlify(errors):
         errors.add(f'{NETLIFY_TOML}: [[headers]] en [[redirects]] moeten lijsten zijn')
         return
 
-    # Headers: geen "/*", elke paginaregel precies één keer en allemaal gelijk
-    if any(r.get('for') == '/*' for r in rules):
-        errors.add(f'{NETLIFY_TOML}: headerregel voor "/*" — overlapt met /admin en /images/uploads')
+    # Headers: joker alleen waar toegelaten; elk paginapad precies één keer en allemaal gelijk
+    for r in rules:
+        f = r.get('for', '')
+        if '*' in f and f not in ALLOWED_WILDCARDS:
+            errors.add(f'{NETLIFY_TOML}: headerregel "{f}" met * is niet toegelaten '
+                       f'(kan /admin of /images/uploads raken; gebruik exacte paden)')
     first = None
-    for p in DOC_HEADER_PATHS:
+    for p in doc_header_paths():
         found = [r for r in rules if r.get('for') == p]
         if len(found) != 1:
             errors.add(f'{NETLIFY_TOML}: headerregel voor "{p}" moet precies één keer bestaan '
@@ -1262,18 +1284,10 @@ def check_netlify(errors):
         elif values != first[1]:
             errors.add(f'{NETLIFY_TOML}: headers voor "{p}" verschillen van die voor "{first[0]}"')
 
-    # Redirects: nooit force; adres zonder .html → pagina (301); /en/* als laatste
+    # Redirects: nooit force; /en/* als laatste
     for r in redirects:
         if r.get('force'):
             errors.add(f'{NETLIFY_TOML}: redirect {r.get("from")} heeft force = true (niet toegestaan)')
-    pairs = {(r.get('from'), r.get('to'), r.get('status')) for r in redirects}
-    for lang in LANGS:
-        d = f'/{lang_dir(lang)}'
-        for names in PAGES.values():
-            name = names[lang]
-            want = (d + name[:-len('.html')], d if name == 'index.html' else d + name, 301)
-            if want not in pairs:
-                errors.add(f'{NETLIFY_TOML}: redirect ontbreekt: {want[0]} → {want[1]} (301)')
     if not redirects or redirects[-1].get('from') != '/en/*':
         errors.add(f'{NETLIFY_TOML}: de redirect /en/* → /en/404.html moet de laatste regel zijn')
 

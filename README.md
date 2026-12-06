@@ -90,6 +90,9 @@ All rules are described at the top of `build.py`. In short, the build stops when
 - **Notes:** missing or invalid frontmatter, missing `draft:`, missing translation, invalid
   date or slug (drafts are not checked).
 - **Uploads:** wrong file type, metadata (EXIF/XMP/IPTC) or larger than 5 MB.
+- **security.txt:** `Expires` has passed or is more than 365 days ahead, a required field is
+  missing, an e-mail address as contact, CR line endings (see section 7). Within 30 days of
+  `Expires` the build only prints a `WAARSCHUWING` line and continues.
 
 ## 3. Using the CMS
 
@@ -342,6 +345,21 @@ briefly for testing.
   charges. Never click "Add payment method". Never switch to a credit-based plan. If the
   function fails or is blocked, only the LOC bar falls back to `ONBEKEND` / `UNKNOWN`; the
   rest of the site keeps working.
+- `/.well-known/security.txt` (RFC 9116): tells security researchers how to report a problem.
+  Contact = the contact pages (NL/EN), no e-mail address; `Preferred-Languages: nl, en`;
+  `Canonical`; no PGP signature. Served as `text/plain` with `nosniff`.
+
+### security.txt: yearly renewal (by the date in `Expires`, now 2027-11-30)
+
+`Expires` must always be in the future and less than a year ahead. From 30 days before the
+date, `python build.py` (and the Netlify deploy log) shows a `WAARSCHUWING`; **after the date
+the build fails and nothing can be deployed** until the date is updated.
+
+1. Create a branch from `main`.
+2. In `.well-known/security.txt`, set `Expires:` to a new date less than a year ahead, same
+   format (e.g. `2028-11-30T23:00:00Z`). Check the contact lines still point to existing pages.
+3. `python build.py` must end with `OK` and no `WAARSCHUWING`.
+4. Pull request → deploy preview → merge. Update the date in this heading.
 
 ## 8. To do
 

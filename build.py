@@ -77,6 +77,16 @@ CONTROLES (elke fout stopt de build)
         /lab-notes/*, /en/lab-notes/*) heeft precies één headerregel; alle paginaregels zijn
         identiek, met precies één CSP-header (Content-Security-Policy of …-Report-Only) = SITE_CSP
       - een * in een headerpad alleen in ALLOWED_WILDCARDS (geen "/*", geen "/*.html")
+    .well-known/security.txt (RFC 9116, zie SECURITY.TXT)
+      - UTF-8 zonder BOM, alleen LF (geen CR), geen tabs/stuurtekens, eindigt op een regeleinde
+      - alleen bekende velden; geen PGP-handtekening
+      - Contact: minstens één, alleen https:// (geen e-mail); een adres op deze site moet
+        een bestaande pagina zijn
+      - Expires: precies één, datum-tijd met tijdzone (bv. 2027-11-30T23:00:00Z);
+        verlopen of meer dan 365 dagen vooruit → fout; binnen 30 dagen → WAARSCHUWING
+        (de build gaat dan wel door)
+      - Canonical: bevat https://alitunc.net/.well-known/security.txt
+      - Preferred-Languages: hoogstens één keer
     algemeen
       - geen symbolische links in wat naar dist/ gaat
       - elke template-sleutel moet bestaan
@@ -124,6 +134,12 @@ SECURITY HEADERS
     Onbekende adressen passen op geen headerregel; daarom krijgen ALLEEN de twee
     404-pagina's dezelfde CSP als <meta http-equiv> (zonder frame-ancestors: niet
     toegestaan in meta). De gewone pagina's krijgen geen meta-CSP.
+
+SECURITY.TXT
+    .well-known/security.txt vertelt onderzoekers hoe ze een beveiligingsprobleem melden
+    (RFC 9116). Contact = de contactpagina's (NL/EN), geen e-mailadres. Expires moet ELK JAAR
+    vooruit worden gezet: 30 dagen ervoor toont de build een WAARSCHUWING, na de datum
+    stopt de build (en dus elke deploy) tot de datum is aangepast.
 
 TEMPLATE-SYNTAX (bewust minimaal, alleen de standaardbibliotheek van Python)
     {{ pad.naar.sleutel }}                tekst, HTML wordt ge-escaped
@@ -184,7 +200,7 @@ STATIC = {
     'admin':                     True,    # CMS (Sveltia), zie admin/config.yml
     'robots.txt':                False,
     'favicon.ico':               False,
-    '.well-known':               False,   # bv. .well-known/security.txt
+    '.well-known':               True,    # security.txt (RFC 9116), zie SECURITY.TXT
 }
 # Nooit kopiëren, ook niet binnen een map uit STATIC
 IGNORED_NAMES = {'Thumbs.db', 'desktop.ini', '.DS_Store', '.gitkeep'}
@@ -220,8 +236,16 @@ NETLIFY_TOML = 'netlify.toml'
 # Headerpaden in netlify.toml met een * die mogen (beginnen elk met hun eigen map en
 # raken elkaar dus niet). Alle andere paden zijn exact (zie SECURITY HEADERS).
 ALLOWED_WILDCARDS = {'/admin/*', '/images/uploads/*', f'/{NOTES_DIR}/*', f'/en/{NOTES_DIR}/*',
-                     '/css/*', '/js/*', '/json/*', '/vendor/*'}
+                     '/css/*', '/js/*', '/json/*', '/vendor/*', '/.well-known/*'}
 CSP_HEADERS = ('Content-Security-Policy', 'Content-Security-Policy-Report-Only')
+
+SECURITY_TXT = '.well-known/security.txt'
+SECURITY_TXT_FIELDS = {'acknowledgments', 'canonical', 'contact', 'csaf', 'encryption', 'expires',
+                       'hiring', 'policy', 'preferred-languages'}
+SECURITY_TXT_MAX_DAYS = 365          # Expires hoogstens zo ver vooruit (RFC 9116: < 1 jaar)
+SECURITY_TXT_WARN_DAYS = 30          # waarschuwing zo lang vóór Expires
+RFC3339 = re.compile(r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$')
+LANG_TAG = re.compile(r'^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$')
 
 DENYLIST = 'content-denylist.txt'
 # dist/-bestanden die op verboden inhoud gecontroleerd worden (naast de HTML-pagina's)
@@ -1292,6 +1316,87 @@ def check_netlify(errors):
         errors.add(f'{NETLIFY_TOML}: de redirect /en/* → /en/404.html moet de laatste regel zijn')
 
 
+# ── .well-known/security.txt (RFC 9116) ───────────────────────
+def check_security_txt(errors, warnings, now=None):
+    path = ROOT / SECURITY_TXT
+    if not path.is_file():
+        return                                       # ontbreken meldt static_files() al
+    name = SECURITY_TXT
+    raw = path.read_bytes()
+    if raw.startswith(b'\xef\xbb\xbf'):
+        errors.add(f'{name}: begint met een BOM (opslaan als UTF-8 zonder BOM)')
+    if b'\r' in raw:
+        errors.add(f'{name}: bevat CR (Windows-regeleinden); alleen LF')
+    try:
+        text = raw.decode('utf-8')
+    except UnicodeDecodeError as e:
+        errors.add(f'{name}: geen geldige UTF-8 ({e})')
+        return
+    if not text.endswith('\n'):
+        errors.add(f'{name}: moet eindigen op een regeleinde')
+
+    fields = {}
+    for n, line in enumerate(text.lstrip('\ufeff').split('\n'), 1):
+        if any(ord(c) < 32 and c not in '\r' or c == '\x7f' for c in line):
+            errors.add(f'{name}, regel {n}: tab of stuurteken')
+            continue
+        line = line.rstrip('\r')
+        if not line.strip() or line.startswith('#'):
+            continue
+        if line.startswith('-----'):
+            errors.add(f'{name}, regel {n}: PGP-handtekening hoort hier niet (niet gebruikt)')
+            continue
+        key, sep, value = line.partition(':')
+        key, value = key.strip().lower(), value.strip()
+        if not sep or not value or ' ' in key:
+            errors.add(f'{name}, regel {n}: verwacht "Veld: waarde"')
+        elif key not in SECURITY_TXT_FIELDS:
+            errors.add(f'{name}, regel {n}: onbekend veld "{key}"')
+        else:
+            fields.setdefault(key, []).append((n, value))
+
+    page_urls = {f'{SITE_URL}/{lang_dir(lang)}{names[lang]}' for lang in LANGS for names in PAGES.values()}
+    contacts = fields.get('contact', [])
+    if not contacts:
+        errors.add(f'{name}: Contact ontbreekt (verplicht)')
+    for n, v in contacts:
+        if not v.startswith('https://'):
+            errors.add(f'{name}, regel {n}: Contact alleen als https://-adres (geen e-mail)')
+        elif v.startswith(SITE_URL + '/') and v not in page_urls:
+            errors.add(f'{name}, regel {n}: Contact {v} is geen pagina van de site')
+
+    expires = fields.get('expires', [])
+    if len(expires) != 1:
+        errors.add(f'{name}: Expires moet precies één keer voorkomen (nu {len(expires)}×)')
+    else:
+        n, v = expires[0]
+        if not RFC3339.match(v):
+            errors.add(f'{name}, regel {n}: Expires "{v}" is geen datum-tijd zoals 2027-11-30T23:00:00Z')
+        else:
+            when = datetime.datetime.fromisoformat(v.replace('Z', '+00:00'))
+            now = now or datetime.datetime.now(datetime.timezone.utc)
+            days = (when - now).total_seconds() / 86400
+            if days <= 0:
+                errors.add(f'{name}, regel {n}: Expires {v} is verstreken — zet de datum vooruit '
+                           f'(hoogstens {SECURITY_TXT_MAX_DAYS} dagen)')
+            elif days > SECURITY_TXT_MAX_DAYS:
+                errors.add(f'{name}, regel {n}: Expires {v} ligt meer dan {SECURITY_TXT_MAX_DAYS} '
+                           f'dagen vooruit (RFC 9116: minder dan een jaar)')
+            elif days <= SECURITY_TXT_WARN_DAYS:
+                warnings.append(f'{name}: Expires {v} verloopt over {int(days)} dag(en) — '
+                                f'zet de datum vooruit, anders stopt de build na die datum')
+
+    canonical = f'{SITE_URL}/{SECURITY_TXT}'
+    if canonical not in [v for _, v in fields.get('canonical', [])]:
+        errors.add(f'{name}: Canonical {canonical} ontbreekt')
+    langs = fields.get('preferred-languages', [])
+    if len(langs) > 1:
+        errors.add(f'{name}: Preferred-Languages hoogstens één keer')
+    for n, v in langs:
+        if not all(LANG_TAG.match(t.strip()) for t in v.split(',')):
+            errors.add(f'{name}, regel {n}: Preferred-Languages "{v}" is geen lijst van taalcodes')
+
+
 # ── Pagina's renderen (in het geheugen) ───────────────────────
 def render_page(texts, lang, rel_path, template, alt_paths, extra, page_opts=None, active=None, hreflangs=LANGS,
                 error_page=False):
@@ -1431,6 +1536,8 @@ def build(list_output=False):
     check_notes_parity(notes, drafts, errors)
     check_uploads(errors)
     check_netlify(errors)
+    warnings = []
+    check_security_txt(errors, warnings)
     files = static_files(errors)
     deny = load_denylist(errors)
     if deny and texts_ok:
@@ -1448,6 +1555,8 @@ def build(list_output=False):
         for e in errors:
             print(f'  FOUT: {e}', file=sys.stderr)
         print('dist/ is niet aangepast.', file=sys.stderr)
+        for w in warnings:
+            print(f'  WAARSCHUWING: {w}', file=sys.stderr)
         for line in concept_lines:
             print(line, file=sys.stderr)
         sys.exit(1)
@@ -1466,6 +1575,8 @@ def build(list_output=False):
     size = sum(p.stat().st_size for p in out_files)
     print(f'OK: {len(pages)} pagina\'s ({", ".join(LANGS)}) + {len(files)} statische bestanden '
           f'→ dist/ ({len(out_files)} bestanden, {size / 1024:.0f} KB)')
+    for w in warnings:
+        print(f'  WAARSCHUWING: {w}')
     for line in concept_lines:
         print(line)
     if list_output:
